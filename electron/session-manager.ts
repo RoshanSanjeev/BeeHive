@@ -38,6 +38,13 @@ export function killSessionsForWebContents(wcId: number) {
   }
 }
 
+// Claude Code start-up dialogs (folder trust, bypass-permissions acceptance) default to
+// "No, exit" — typing a prompt + Enter into one silently kills the session. While one is
+// showing we never inject; the user answers it, then we inject once the real input box
+// (status line hints) appears.
+const STARTUP_DIALOG = /trust this folder|Quick safety check|enter to confirm|Yes, I accept|No, exit/i
+const READY_AFTER_DIALOG = /bypass permissions on|for shortcuts|shift\+tab/i
+
 function expandHome(dir: string): string {
   return dir.startsWith('~') ? path.join(os.homedir(), dir.slice(1)) : dir
 }
@@ -94,8 +101,9 @@ export function createSession(opts: CreateSessionOpts, webContentsId: number): S
   sessions.set(id, entry)
 
   // Helper: inject the initial prompt once, idempotent via promptSeen flag
+  let dialogOpen = false
   const injectPrompt = () => {
-    if (entry.promptSeen || !resolvedPrompt) return
+    if (entry.promptSeen || !resolvedPrompt || dialogOpen) return
     entry.promptSeen = true
     setTimeout(() => {
       try { ptyProcess.write(resolvedPrompt + '\r') } catch { /* session gone */ }
@@ -137,7 +145,12 @@ export function createSession(opts: CreateSessionOpts, webContentsId: number): S
     // Pattern-based injection — fires as soon as the interactive prompt is detected
     if (!entry.promptSeen) {
       const clean = data.replace(/\x1B\[[0-9;]*[mGKHF]/g, '')
-      if (
+      if (STARTUP_DIALOG.test(clean)) {
+        dialogOpen = true
+        if (fallbackTimer) clearTimeout(fallbackTimer)
+      } else if (dialogOpen) {
+        if (READY_AFTER_DIALOG.test(clean)) { dialogOpen = false; injectPrompt() }
+      } else if (
         clean.includes('❯') ||
         clean.includes('for agents') ||
         clean.includes('bypass permissions') ||
@@ -236,8 +249,9 @@ function createAdvisorSession(
     try { ptyProc.write('/exit\r') } catch { /* already gone */ }
   }
 
+  let dialogOpen = false
   const injectQuestion = () => {
-    if (questionSent) return
+    if (questionSent || dialogOpen) return
     questionSent = true
     questionReadyAt = Date.now() + 400
     if (prompt) setTimeout(() => { try { ptyProc.write(prompt + '\r') } catch {} }, 400)
@@ -260,7 +274,12 @@ function createAdvisorSession(
       clean.includes('bypass permissions') ||
       /^[>❯]\s/m.test(clean)
 
-    if (!questionSent && hasPrompt) {
+    if (!questionSent && STARTUP_DIALOG.test(clean)) {
+      dialogOpen = true
+      if (fallbackTimer) clearTimeout(fallbackTimer)
+    } else if (!questionSent && dialogOpen) {
+      if (READY_AFTER_DIALOG.test(clean)) { dialogOpen = false; injectQuestion() }
+    } else if (!questionSent && hasPrompt) {
       if (fallbackTimer) clearTimeout(fallbackTimer)
       injectQuestion()
     } else if (questionSent && !exitSent && clean.includes('❯')) {
@@ -350,13 +369,15 @@ export function startCounselAdvisors(parentId: string, question: string, wcId: n
   ]
 
   const childIds: string[] = []
+  // Advisors run in the chairman's directory so they can read the same vault/project files
+  const advisorDir = sessions.get(parentId)?.state.workingDir ?? '~'
 
   for (const advisor of ADVISORS) {
     const prompt = `You are ${advisor.role} in an LLM council. Answer the following question from your specific lens only — be direct, concrete, and stop when done. Do not ask clarifying questions.\n\nQuestion: "${question}"\n\nYour analysis:`
 
     const child = createAdvisorSession({
       preset: 'vanilla', label: advisor.label,
-      workingDir: '~', initialPrompt: prompt,
+      workingDir: advisorDir, initialPrompt: prompt,
       cols: 200, rows: 50,
       parentId, advisorLabel: advisor.label
     }, wcId)
