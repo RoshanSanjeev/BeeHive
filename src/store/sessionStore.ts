@@ -414,7 +414,7 @@ export const useStore = create<BeeHiveStore>()(
     partialize: (state) => ({
       sessions: state.sessions
         .filter(s => !s.parentId)
-        .map(s => ({ ...s, status: 'offline' as const, topics: s.topics })),
+        .map(({ exitInfo: _exit, ...s }) => ({ ...s, status: 'offline' as const, topics: s.topics })),
       leftTabs:              state.leftTabs,
       rightTabs:             state.rightTabs,
       bottomLeftTabs:        state.bottomLeftTabs,

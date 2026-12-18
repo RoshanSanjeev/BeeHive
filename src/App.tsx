@@ -57,15 +57,23 @@ export default function App() {
       evictTerminal(id)
       removeSession(id)
     }
+    // Process ended on its own (e.g. Claude Code's folder-trust prompt answered "No, exit").
+    // Keep the tab, mark it ended and show why, instead of removing it like a crash.
+    const onExited = (id: string, info: unknown) => {
+      evictTerminal(id)
+      updateSession(id, { status: 'offline', exitInfo: info } as never)
+    }
     const onChildAdded = (childSession: unknown) => addChildSession(childSession as never)
 
     window.beehive.on('session:state',       onState)
     window.beehive.on('session:killed',      onKilled)
+    window.beehive.on('session:exited',      onExited)
     window.beehive.on('counsel:child-added', onChildAdded)
 
     return () => {
       window.beehive.off('session:state',       onState)
       window.beehive.off('session:killed',      onKilled)
+      window.beehive.off('session:exited',      onExited)
       window.beehive.off('counsel:child-added', onChildAdded)
     }
   }, [])

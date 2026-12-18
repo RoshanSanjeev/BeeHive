@@ -45,6 +45,16 @@ export function killSessionsForWebContents(wcId: number) {
 const STARTUP_DIALOG = /trust this folder|Quick safety check|enter to confirm|Yes, I accept|No, exit/i
 const READY_AFTER_DIALOG = /bypass permissions on|for shortcuts|shift\+tab/i
 
+const ANSI = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))/g
+
+// Why a session's process ended on its own, so the renderer can explain it instead of the
+// tab silently vanishing (which looks like a crash).
+function exitReason(tail: string, exitCode: number): 'trust' | 'not-found' | 'other' {
+  if (/isn't trusted|not trusted|didn't start because/i.test(tail)) return 'trust'
+  if (exitCode === 127 || /command not found: claude/i.test(tail)) return 'not-found'
+  return 'other'
+}
+
 function expandHome(dir: string): string {
   return dir.startsWith('~') ? path.join(os.homedir(), dir.slice(1)) : dir
 }
@@ -117,8 +127,13 @@ export function createSession(opts: CreateSessionOpts, webContentsId: number): S
     ? setTimeout(injectPrompt, 6000)
     : null
 
+  let tail = ''
   ptyProcess.onData(data => {
     sendTo(webContentsId, 'session:output', id, data)
+    tail = (tail + data
+      .replace(/\x1B\[(\d*)C/g, (_m, n) => ' '.repeat(Number(n) || 1))  // cursor-forward = spaces
+      .replace(ANSI, '')
+      .replace(/[\x00-\x09\x0B-\x1F\x7F]/g, '')).slice(-4000)
 
     const delta = parse(data)
     if (delta) {
@@ -146,10 +161,19 @@ export function createSession(opts: CreateSessionOpts, webContentsId: number): S
     if (!entry.promptSeen) {
       const clean = data.replace(/\x1B\[[0-9;]*[mGKHF]/g, '')
       if (STARTUP_DIALOG.test(clean)) {
+        if (!dialogOpen && /trust/i.test(clean)) {
+          state.topics = ['Trust prompt: press ↓ then Enter for "Yes, I trust this folder"']
+          sendTo(webContentsId, 'session:state', id, { ...state })
+        }
         dialogOpen = true
         if (fallbackTimer) clearTimeout(fallbackTimer)
       } else if (dialogOpen) {
-        if (READY_AFTER_DIALOG.test(clean)) { dialogOpen = false; injectPrompt() }
+        if (READY_AFTER_DIALOG.test(clean)) {
+          dialogOpen = false
+          state.topics = ['Ready']
+          sendTo(webContentsId, 'session:state', id, { ...state })
+          injectPrompt()
+        }
       } else if (
         clean.includes('❯') ||
         clean.includes('for agents') ||
@@ -162,10 +186,17 @@ export function createSession(opts: CreateSessionOpts, webContentsId: number): S
     }
   })
 
-  ptyProcess.onExit(() => {
+  ptyProcess.onExit(({ exitCode }) => {
     if (fallbackTimer) clearTimeout(fallbackTimer)
+    // Already removed → the user killed it and the renderer has dropped the tab.
+    if (!sessions.has(id)) return
     sessions.delete(id)
-    sendTo(webContentsId, 'session:killed', id)
+    // Ended on its own: keep the tab and tell the user why.
+    sendTo(webContentsId, 'session:exited', id, {
+      exitCode,
+      reason: exitReason(tail, exitCode),
+      tail: tail.split('\n').map(l => l.trimEnd()).filter(Boolean).slice(-6).join('\n')
+    })
   })
 
   return state

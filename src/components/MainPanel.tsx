@@ -489,9 +489,16 @@ function PaneCol({ pane, tabs, activeId, onDragStart, onDrop }: PaneColProps) {
           {active.status === 'offline' ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ background: 'var(--bg)' }}>
               <div style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--t4)', letterSpacing: '0.10em' }}>[ SESSION ENDED ]</div>
-              <div style={{ fontSize: 11, color: 'var(--t3)', letterSpacing: '-0.01em' }}>
-                This session is from a previous run — use Relaunch to restore it
+              <div style={{ fontSize: 11, color: 'var(--t3)', letterSpacing: '-0.01em', maxWidth: 520, textAlign: 'center', lineHeight: 1.6 }}>
+                {exitMessage(active.exitInfo)}
               </div>
+              {active.exitInfo?.tail && (
+                <pre style={{
+                  maxWidth: '80%', maxHeight: 220, overflow: 'auto', margin: 0, padding: '8px 12px',
+                  fontSize: 10.5, fontFamily: 'monospace', color: 'var(--t3)', whiteSpace: 'pre-wrap',
+                  border: '1px solid var(--t4)', borderRadius: 6
+                }}>{active.exitInfo.tail}</pre>
+              )}
             </div>
           ) : (
             <TerminalView sessionId={active.id} />
@@ -502,6 +509,15 @@ function PaneCol({ pane, tabs, activeId, onDragStart, onDrop }: PaneColProps) {
       )}
     </div>
   )
+}
+
+function exitMessage(info: SessionState['exitInfo']): string {
+  if (!info) return 'This session is from a previous run — use Relaunch to restore it'
+  if (info.reason === 'trust')
+    return 'Claude Code closed because this folder isn\'t trusted yet. Click Relaunch, then press ↓ to highlight "Yes, I trust this folder" and press Enter. You only need to do this once per folder.'
+  if (info.reason === 'not-found')
+    return 'The claude command wasn\'t found in your login shell. Install Claude Code (npm i -g @anthropic-ai/claude-code) or add it to your PATH in ~/.zprofile, then click Relaunch.'
+  return `The session ended (exit code ${info.exitCode}). Its last output is below — click Relaunch to start it again.`
 }
 
 // ── Main panel ───────────────────────────────────────────────────────────────

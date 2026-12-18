@@ -26,6 +26,13 @@ export interface SessionState {
   topics: string[]
   parentId?: string    // set on advisor child sessions
   childIds?: string[]  // set on parent counsel sessions
+  exitInfo?: SessionExitInfo  // set when the process ended on its own this run
+}
+
+export interface SessionExitInfo {
+  exitCode: number
+  reason: 'trust' | 'not-found' | 'other'
+  tail: string
 }
 
 export interface CreateSessionOpts {
