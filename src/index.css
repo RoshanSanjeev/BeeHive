@@ -1,0 +1,232 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── FONT SETTINGS ─────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #root {
+  height: 100%;
+  overflow: hidden;
+  font-optical-sizing: auto;
+  font-feature-settings: 'cv01' on, 'ss03' on, 'zero' on;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── THEME: PORSCHE GT3 RS (Roshan's Colorway) ─────────────────────── */
+/* Chalk cream exterior + Carmine Red accent                              */
+[data-theme="porsche"] {
+  --bg:   #F2EDE3;
+  --s1:   #EAE4D8;
+  --s2:   #E2DBCB;
+  --s3:   #D9D1C0;
+  --s4:   #CFC6B4;
+
+  --b1:   rgba(80,55,30,0.08);
+  --b2:   rgba(80,55,30,0.13);
+  --b3:   rgba(80,55,30,0.20);
+
+  --t1:   #1A1008;
+  --t2:   #6A5A48;
+  --t3:   #9A8878;
+  --t4:   #C0B0A0;
+
+  --red:      #9D0620;
+  --red-hi:   #B50A28;
+  --red-bg:   rgba(157,6,32,0.06);
+  --red-bd:   rgba(157,6,32,0.22);
+
+  --ok:   #1A5535;
+  --inf:  #1A4070;
+  --wrn:  #7A5010;
+  --err:  #7A1818;
+  --cap:  #4A3868;
+
+  --logo:        #800020;
+  --logo-accent: #B09018;
+
+  --modal-shadow: 0 16px 48px rgba(60,30,10,0.18);
+  --modal-top: rgba(255,255,255,0.6);
+  --overlay-bg: rgba(60,40,20,0.40);
+}
+
+/* ─── THEME: DARK (Claude native — matches Claude.ai + Terminal default) */
+[data-theme="dark"] {
+  --bg:   #0d0d0d;
+  --s1:   #141414;
+  --s2:   #1c1c1c;
+  --s3:   #242424;
+  --s4:   #2c2c2c;
+
+  --b1:   #1e1e1e;
+  --b2:   #2a2a2a;
+  --b3:   #383838;
+
+  --t1:   #e8e8e8;
+  --t2:   #a8a8a8;
+  --t3:   #686868;
+  --t4:   #404040;
+
+  --red:      #F5C200;
+  --red-hi:   #F5D020;
+  --red-bg:   rgba(245,194,0,0.09);
+  --red-bd:   rgba(245,194,0,0.30);
+
+  --ok:   #4e9e6e;
+  --inf:  #4e82b8;
+  --wrn:  #b89040;
+  --err:  #b84848;
+  --cap:  #8878b8;
+
+  --logo:        #ffffff;
+  --logo-accent: #F5C200;
+
+  --modal-shadow: 0 20px 56px rgba(0,0,0,0.72);
+  --modal-top: rgba(255,255,255,0.04);
+  --overlay-bg: rgba(0,0,0,0.80);
+}
+
+/* ─── THEME: LIGHT (white base + Honey Gold accent) ──────────────────── */
+[data-theme="light"] {
+  --bg:   #ffffff;
+  --s1:   #f5f5f5;
+  --s2:   #ebebeb;
+  --s3:   #e0e0e0;
+  --s4:   #d5d5d5;
+
+  --b1:   rgba(0,0,0,0.06);
+  --b2:   rgba(0,0,0,0.10);
+  --b3:   rgba(0,0,0,0.18);
+
+  --t1:   #0d0d0d;
+  --t2:   #505050;
+  --t3:   #888888;
+  --t4:   #b8b8b8;
+
+  --red:      #B09018;
+  --red-hi:   #C0A828;
+  --red-bg:   rgba(176,144,24,0.08);
+  --red-bd:   rgba(176,144,24,0.28);
+
+  --ok:   #2e7d52;
+  --inf:  #2e5c8a;
+  --wrn:  #8a6a20;
+  --err:  #8a2e2e;
+  --cap:  #5858a0;
+
+  --logo:        #000000;
+  --logo-accent: #B09018;
+
+  --modal-shadow: 0 16px 48px rgba(0,0,0,0.14);
+  --modal-top: rgba(255,255,255,0.90);
+  --overlay-bg: rgba(0,0,0,0.32);
+}
+
+/* ─── BASE STYLES (theme-agnostic) ──────────────────────────────────── */
+body {
+  background: var(--bg);
+  color: var(--t1);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+/* scrollbars */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--b3); border-radius: 2px; }
+* { scrollbar-width: thin; scrollbar-color: var(--b3) transparent; }
+
+/* xterm overrides */
+.xterm { height: 100%; }
+.xterm-viewport { overflow-y: hidden !important; }
+
+/* Sidebar drag handle grip dots */
+.beehive-sidebar-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 80ms;
+  pointer-events: none;
+}
+.beehive-sidebar-grip span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--b3);
+}
+div:hover > .beehive-sidebar-grip {
+  opacity: 1;
+}
+
+/* Split pane resize handle — vertical */
+.beehive-resize-handle {
+  width: 6px !important;
+  background: transparent;
+  cursor: col-resize;
+  flex-shrink: 0;
+  border-left: 1px solid var(--b3);
+  position: relative;
+  transition: background 80ms, border-color 80ms;
+}
+.beehive-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 20px;
+  background: var(--b3);
+  border-radius: 1px;
+  opacity: 0;
+  transition: opacity 80ms;
+}
+.beehive-resize-handle:hover,
+.beehive-resize-handle[data-resize-handle-state="drag"] {
+  background: var(--red-bg);
+  border-left-color: var(--red-bd);
+}
+.beehive-resize-handle:hover::after,
+.beehive-resize-handle[data-resize-handle-state="drag"]::after {
+  opacity: 1;
+  background: var(--red);
+}
+
+/* Split pane resize handle — horizontal */
+.beehive-resize-handle-h {
+  height: 6px !important;
+  background: transparent;
+  cursor: row-resize;
+  flex-shrink: 0;
+  border-top: 1px solid var(--b3);
+  position: relative;
+  transition: background 80ms, border-color 80ms;
+}
+.beehive-resize-handle-h::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: 2px;
+  width: 20px;
+  background: var(--b3);
+  border-radius: 1px;
+  opacity: 0;
+  transition: opacity 80ms;
+}
+.beehive-resize-handle-h:hover,
+.beehive-resize-handle-h[data-resize-handle-state="drag"] {
+  background: var(--red-bg);
+  border-top-color: var(--red-bd);
+}
+.beehive-resize-handle-h:hover::after,
+.beehive-resize-handle-h[data-resize-handle-state="drag"]::after {
+  opacity: 1;
+  background: var(--red);
+}
